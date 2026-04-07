@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heifer Daily Gain Calculator — UPenn CAHP</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --navy:#0a1628; --navy2:#112040; --blue:#1a3a6b;
+  --accent:#c8a84b; --accent2:#e8c96a;
+  --text:#e8edf5; --muted:#7a8aaa; --border:#1e3050;
+  --input-bg:#0d1f38; --row-even:#0e2240; --row-odd:#0a1a30;
+  --green:#4caf78; --red:#e05555; --card:#0f2040;
+  --c1:#5b9cf6; --c2:#f97b6b;   /* cohort colours */
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--navy);color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:14px;min-height:100vh;}
+
+/* ── HEADER ── */
+header{background:var(–navy2);border-bottom:2px solid var(–accent);padding:14px 26px;display:flex;align-items:center;gap:18px;}
+.logo-block{display:flex;flex-direction:column;}
+.logo-top{font-size:10px;letter-spacing:.18em;color:var(–accent);text-transform:uppercase;font-weight:600;}
+.logo-main{font-size:16px;font-weight:600;color:var(–text);line-height:1.2;}
+.logo-sub{font-size:11px;color:var(–muted);}
+.dv{width:1px;height:42px;background:var(–border);margin:0 6px;}
+.tool-title{font-size:20px;font-weight:300;color:var(–accent2);letter-spacing:.03em;}
+
+/* ── LAYOUT ── */
+.main{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 66px);}
+.sidebar{background:var(–navy2);border-right:1px solid var(–border);padding:20px 16px;display:flex;flex-direction:column;gap:16px;}
+.content{padding:20px 24px;display:flex;flex-direction:column;gap:20px;}
+
+/* ── SIDEBAR ── */
+.sec-lbl{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(–accent);font-weight:600;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(–border);}
+.fg{display:flex;flex-direction:column;gap:10px;}
+.fld{display:flex;flex-direction:column;gap:4px;}
+label{font-size:12px;color:var(–muted);}
+input[type=number],input[type=date]{background:var(–input-bg);border:1px solid var(–border);color:var(–text);padding:6px 9px;border-radius:4px;font-family:‘IBM Plex Mono’,monospace;font-size:13px;width:100%;transition:border-color .2s;}
+input:focus{outline:none;border-color:var(–accent);}
+.sr{display:flex;align-items:center;gap:8px;}
+input[type=range]{flex:1;accent-color:var(–accent);cursor:pointer;}
+.sv{font-family:‘IBM Plex Mono’,monospace;font-size:13px;color:var(–accent2);min-width:56px;text-align:right;}
+.btn-calc{background:var(–accent);color:var(–navy);padding:10px 20px;font-size:13px;border:none;border-radius:4px;font-weight:600;cursor:pointer;letter-spacing:.07em;transition:background .15s;width:100%;}
+.btn-calc:hover{background:var(–accent2);}
+.err{color:var(–red);font-size:12px;margin-top:4px;min-height:16px;}
+
+/* ── PANELS ── */
+.panel{background:var(–card);border:1px solid var(–border);border-radius:6px;overflow:hidden;}
+.ph{background:var(–blue);padding:8px 14px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(–accent);font-weight:600;display:flex;align-items:center;justify-content:space-between;}
+.pb{padding:14px;}
+
+/* ── TABS ── */
+.tab-bar{display:flex;gap:2px;border-bottom:2px solid var(–border);}
+.tab{padding:8px 18px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;cursor:pointer;color:var(–muted);border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;transition:all .15s;background:#071528;user-select:none;}
+.tab.active{background:var(–blue);color:var(–accent2);border-color:var(–border);}
+.tab:hover:not(.active){color:var(–text);background:#0d1f38;}
+.tab-pane{display:none;padding-top:14px;}
+.tab-pane.active{display:block;}
+
+/* ── COHORT MODE TOGGLE ── */
+.mode-bar{display:flex;gap:8px;align-items:center;margin-bottom:14px;}
+.mode-btn{padding:5px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;cursor:pointer;border-radius:20px;border:1px solid var(–border);background:var(–input-bg);color:var(–muted);transition:all .15s;}
+.mode-btn.active{background:var(–blue);color:var(–accent2);border-color:var(–accent);}
+.cohort-label{font-size:11px;font-weight:600;padding:2px 10px;border-radius:10px;}
+.cl-a{background:rgba(91,156,246,.18);color:var(–c1);border:1px solid rgba(91,156,246,.4);}
+.cl-b{background:rgba(249,123,107,.18);color:var(–c2);border:1px solid rgba(249,123,107,.4);}
+
+/* ── DATA TABLES ── */
+.ht{width:100%;border-collapse:collapse;}
+.ht th{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(–muted);padding:6px 8px;text-align:left;border-bottom:1px solid var(–border);}
+.ht td{padding:4px 5px;}
+.ht tr:nth-child(even) td{background:var(–row-even);}
+.ht tr:nth-child(odd) td{background:var(–row-odd);}
+.ht input{background:transparent;border:1px solid transparent;color:var(–text);padding:4px 6px;border-radius:3px;font-family:‘IBM Plex Mono’,monospace;font-size:12px;width:100%;}
+.ht input:focus{border-color:var(–accent);background:var(–input-bg);outline:none;}
+.del-btn{background:none;border:none;color:var(–muted);cursor:pointer;font-size:14px;padding:2px 5px;border-radius:3px;transition:color .15s;}
+.del-btn:hover{color:var(–red);}
+.btn{background:var(–blue);color:var(–accent2);border:1px solid var(–accent);border-radius:4px;padding:5px 13px;font-size:12px;font-weight:600;letter-spacing:.05em;cursor:pointer;transition:background .15s;}
+.btn:hover{background:var(–accent);color:var(–navy);}
+
+/* ── FILE IMPORT ── */
+.drop-zone{border:2px dashed var(–border);border-radius:8px;padding:28px 18px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(–input-bg);}
+.drop-zone:hover,.drop-zone.dragover{border-color:var(–accent);background:#0d2040;}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.fbadge{display:inline-flex;align-items:center;gap:8px;background:var(–blue);border:1px solid var(–accent);border-radius:4px;padding:5px 11px;font-size:12px;color:var(–accent2);margin-top:8px;font-family:‘IBM Plex Mono’,monospace;}
+.fbadge .cx{background:none;border:none;color:var(–red);cursor:pointer;font-size:14px;padding:0 0 0 4px;line-height:1;}
+.cmg{display:grid;grid-template-columns:1fr 18px 1fr;gap:7px 5px;align-items:center;}
+.cml{font-size:12px;color:var(–muted);}
+.cma{color:var(–accent);font-size:12px;text-align:center;}
+select.csel{background:var(–input-bg);border:1px solid var(–border);color:var(–text);padding:5px 7px;border-radius:4px;font-family:‘IBM Plex Mono’,monospace;font-size:12px;width:100%;cursor:pointer;}
+select.csel:focus{outline:none;border-color:var(–accent);}
+.pwrap{margin-top:12px;overflow-x:auto;max-height:180px;overflow-y:auto;border:1px solid var(–border);border-radius:4px;}
+.ptbl{width:100%;border-collapse:collapse;font-size:11px;font-family:‘IBM Plex Mono’,monospace;}
+.ptbl th{background:var(–blue);color:var(–muted);padding:5px 7px;text-align:left;position:sticky;top:0;}
+.ptbl td{padding:4px 7px;border-bottom:1px solid var(–border);}
+.ptbl tr:nth-child(even) td{background:var(–row-even);}
+.ptbl tr:nth-child(odd) td{background:var(–row-odd);}
+.ist{font-size:12px;margin-top:7px;min-height:16px;}
+.st-ok{color:var(–green);}.st-warn{color:var(–accent2);}.st-err{color:var(–red);}
+
+/* ── RESULTS ── */
+.rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px;}
+.sc{background:var(–input-bg);border:1px solid var(–border);border-radius:5px;padding:10px 12px;}
+.sl{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(–muted);margin-bottom:3px;}
+.sv2{font-family:‘IBM Plex Mono’,monospace;font-size:20px;color:var(–accent2);font-weight:600;}
+.su{font-size:11px;color:var(–muted);margin-top:2px;}
+.rt{width:100%;border-collapse:collapse;}
+.rt th{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(–muted);padding:6px 9px;text-align:left;border-bottom:1px solid var(–border);}
+.rt td{padding:5px 9px;font-family:‘IBM Plex Mono’,monospace;font-size:12px;border-bottom:1px solid var(–border);}
+.rt tr:last-child td{border-bottom:none;}
+.tok{color:var(–green);}.tlate{color:var(–red);}.tearly{color:var(–accent2);}
+.toutl{color:var(–red);font-weight:600;}
+.note{font-size:11px;color:var(–muted);margin-top:7px;font-style:italic;}
+.reg-line{font-size:12px;color:var(–muted);margin-top:8px;}
+.reg-line span{color:var(–text);font-family:‘IBM Plex Mono’,monospace;}
+.spill{font-size:10px;padding:2px 8px;border-radius:10px;background:var(–blue);color:var(–accent2);border:1px solid var(–accent);letter-spacing:0;font-weight:400;text-transform:none;}
+.outlier-row td{background:rgba(224,85,85,.08) !important;}
+
+/* ── SCATTER PLOT ── */
+canvas{display:block;width:100%;border-radius:4px;}
+.chart-wrap{position:relative;background:var(–input-bg);border-radius:4px;border:1px solid var(–border);overflow:hidden;}
+.chart-legend{display:flex;gap:16px;padding:8px 14px;flex-wrap:wrap;}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(–muted);}
+.legend-dot{width:10px;height:10px;border-radius:50%;}
+
+/* ── COHORT COMPARISON ── */
+.cohort-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.cohort-col-hdr{font-size:11px;font-weight:600;margin-bottom:8px;letter-spacing:.05em;}
+.compare-table{width:100%;border-collapse:collapse;}
+.compare-table th{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(–muted);padding:6px 9px;text-align:left;border-bottom:1px solid var(–border);}
+.compare-table td{padding:6px 9px;font-family:‘IBM Plex Mono’,monospace;font-size:12px;border-bottom:1px solid var(–border);}
+.compare-table tr:last-child td{border-bottom:none;}
+.diff-better{color:var(–green);}.diff-worse{color:var(–red);}
+
+/* ── EXPORT ROW ── */
+.export-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+
+@media(max-width:860px){
+.main{grid-template-columns:1fr;}
+.sidebar{border-right:none;border-bottom:1px solid var(–border);}
+.cohort-grid{grid-template-columns:1fr;}
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <div class="logo-block">
+    <div class="logo-top">University of Pennsylvania</div>
+    <div class="logo-main">School of Veterinary Medicine</div>
+    <div class="logo-sub">Center for Animal Health and Productivity · New Bolton Center</div>
+  </div>
+  <div class="dv"></div>
+  <div class="tool-title">Heifer Daily Gain Calculator</div>
+</header>
+
+<div class="main">
+
+<!-- ══════════ SIDEBAR ══════════ -->
+
+<aside class="sidebar">
+  <div>
+    <div class="sec-lbl">Herd Parameters</div>
+    <div class="fg">
+      <div class="fld"><label>Herd Size (cows)</label><input type="number" id="herdSize" value="200" min="1"></div>
+      <div class="fld"><label>Adult Body Weight (lbs)</label>
+        <div class="sr"><input type="range" id="adultBW" min="800" max="1700" value="1400" step="10" oninput="ss('adultBW','adultBWv',' lbs')">
+        <span class="sv" id="adultBWv">1400 lbs</span></div></div>
+      <div class="fld"><label>% Adult Weight at Puberty</label>
+        <div class="sr"><input type="range" id="pubPct" min="35" max="45" value="43" step="1" oninput="ss('pubPct','pubPctv','%')">
+        <span class="sv" id="pubPctv">43%</span></div></div>
+      <div class="fld"><label>Heifer Pregnancy Rate (% per 21 d)</label>
+        <div class="sr"><input type="range" id="pr" min="20" max="50" value="35" step="1" oninput="ss('pr','prv','%')">
+        <span class="sv" id="prv">35%</span></div></div>
+      <div class="fld"><label>Skipped Cycles Before Breeding</label>
+        <div class="sr"><input type="range" id="skipped" min="0" max="5" value="3" step="1" oninput="ss('skipped','skippedv',' cycles')">
+        <span class="sv" id="skippedv">3 cycles</span></div></div>
+      <div class="fld"><label>Date of Measurement</label><input type="date" id="measDate"></div>
+    </div>
+  </div>
+  <div>
+    <div class="sec-lbl">Herd Averages</div>
+    <div class="fg">
+      <div class="fld"><label>Average Birth Weight (lbs)</label><input type="number" id="avgBirthWt" value="90" min="50" max="150"></div>
+    </div>
+  </div>
+  <div>
+    <div class="sec-lbl">Analysis Mode</div>
+    <div class="mode-bar">
+      <button class="mode-btn active" id="mode-single" onclick="setMode('single')">Single Group</button>
+      <button class="mode-btn" id="mode-cohort" onclick="setMode('cohort')">Cohort Compare</button>
+    </div>
+    <div class="note" style="margin-top:0;">Cohort mode runs two independent groups and overlays results.</div>
+  </div>
+  <button class="btn-calc" onclick="calculate()">▶ Calculate</button>
+  <div id="sidebarErr" class="err"></div>
+</aside>
+
+<!-- ══════════ CONTENT ══════════ -->
+
+<div class="content">
+
+  <!-- DATA ENTRY -->
+
+  <div class="panel">
+    <div class="ph">
+      <span>Heifer Data Entry</span>
+      <span id="srcBadge" class="spill">Manual · Single group</span>
+    </div>
+    <div class="pb">
+
+```
+  <!-- Single group -->
+  <div id="singleEntry">
+    <div class="tab-bar">
+      <div class="tab active" id="tab-manual" onclick="switchTab('manual')">✎ Manual Entry</div>
+      <div class="tab" id="tab-file" onclick="switchTab('file')">⬆ Import File</div>
+    </div>
+    <div class="tab-pane active" id="pane-manual">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <label style="font-size:12px;color:var(--muted);white-space:nowrap;">Number of heifers:</label>
+        <input type="number" id="nHeifers" min="1" max="500" value="6"
+          style="width:62px;padding:5px 7px;font-size:12px;border-radius:3px;background:var(--input-bg);border:1px solid var(--border);color:var(--text);font-family:'IBM Plex Mono',monospace;">
+        <button class="btn" onclick="resizeTable('A')">Set</button>
+      </div>
+      <div style="overflow-x:auto;"><table class="ht"><thead><tr><th>#</th><th>Date of Birth</th><th>Birth Wt (lbs)</th><th>Current Wt (lbs)</th><th></th></tr></thead><tbody id="bodyA"></tbody></table></div>
+      <div class="note" style="margin-top:7px;">Age computed from DOB vs. Measurement Date.</div>
+    </div>
+    <div class="tab-pane" id="pane-file">
+      <div id="dropZoneA" class="drop-zone" ondragover="dzOver(event,'A')" ondragleave="dzLeave('A')" ondrop="dzDrop(event,'A')">
+        <input type="file" id="fileInputA" accept=".xlsx,.xls,.csv" onchange="handleFile(event,'A')">
+        <div style="font-size:28px;margin-bottom:7px;">📂</div>
+        <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px;">Drop Excel or CSV file here</div>
+        <div style="font-size:12px;color:var(--muted);">Accepts .xlsx · .xls · .csv &nbsp;·&nbsp; Click to browse</div>
+      </div>
+      <div id="fbA"></div>
+      <div id="sheetRowA" style="display:none;margin-top:10px;align-items:center;gap:8px;">
+        <label style="font-size:12px;color:var(--muted);">Sheet:</label>
+        <select id="sheetSelA" class="csel" style="width:auto;" onchange="loadSheet('A')"></select>
+      </div>
+      <div id="colMapperA" style="display:none;margin-top:14px;">
+        <div style="font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin-bottom:9px;">Map columns → required fields</div>
+        <div class="cmg">
+          <div class="cml">Date of Birth <span style="color:var(--red);">*</span></div><div class="cma">→</div><select class="csel" id="mapDOB_A" onchange="applyMap('A')"><option value="">— select —</option></select>
+          <div class="cml">Birth Weight (opt)</div><div class="cma">→</div><select class="csel" id="mapBW_A" onchange="applyMap('A')"><option value="">— use herd avg —</option></select>
+          <div class="cml">Current Weight <span style="color:var(--red);">*</span></div><div class="cma">→</div><select class="csel" id="mapWT_A" onchange="applyMap('A')"><option value="">— select —</option></select>
+        </div>
+        <div id="istA" class="ist"></div>
+      </div>
+      <div id="previewSecA" style="display:none;">
+        <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:12px 0 5px;">File Preview — first 8 rows</div>
+        <div class="pwrap"><table class="ptbl" id="prevTblA"></table></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:12px;">
+        <button class="btn" onclick="downloadTemplate()">⬇ Download Template</button>
+        <span style="font-size:11px;color:var(--muted);">Blank .xlsx with correct headers</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cohort mode -->
+  <div id="cohortEntry" style="display:none;">
+    <div class="cohort-grid">
+      <!-- Cohort A -->
+      <div>
+        <div class="cohort-col-hdr"><span class="cohort-label cl-a">Cohort A</span></div>
+        <div class="tab-bar">
+          <div class="tab active" id="ctab-manA" onclick="switchCTab('A','man')">✎ Manual</div>
+          <div class="tab" id="ctab-fileA" onclick="switchCTab('A','file')">⬆ File</div>
+        </div>
+        <div class="tab-pane active" id="cpane-manA" style="padding-top:10px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <label style="font-size:11px;color:var(--muted);">n:</label>
+            <input type="number" id="nHeifers_cA" min="1" max="300" value="5" style="width:56px;padding:4px 6px;font-size:12px;border-radius:3px;background:var(--input-bg);border:1px solid var(--border);color:var(--text);font-family:'IBM Plex Mono',monospace;">
+            <button class="btn" style="padding:4px 10px;font-size:11px;" onclick="resizeTable('cA')">Set</button>
+          </div>
+          <div style="overflow-x:auto;max-height:220px;overflow-y:auto;"><table class="ht"><thead><tr><th>#</th><th>DOB</th><th>Birth Wt</th><th>Curr Wt</th><th></th></tr></thead><tbody id="bodycA"></tbody></table></div>
+        </div>
+        <div class="tab-pane" id="cpane-fileA" style="padding-top:10px;">
+          <div id="dropZonecA" class="drop-zone" style="padding:18px 14px;" ondragover="dzOver(event,'cA')" ondragleave="dzLeave('cA')" ondrop="dzDrop(event,'cA')">
+            <input type="file" id="fileInputcA" accept=".xlsx,.xls,.csv" onchange="handleFile(event,'cA')">
+            <div style="font-size:22px;margin-bottom:5px;">📂</div>
+            <div style="font-size:12px;font-weight:600;color:var(--text);">Drop / click to browse</div>
+          </div>
+          <div id="fbcA"></div>
+          <div id="sheetRowcA" style="display:none;margin-top:8px;align-items:center;gap:6px;">
+            <label style="font-size:12px;color:var(--muted);">Sheet:</label>
+            <select id="sheetSelcA" class="csel" style="width:auto;" onchange="loadSheet('cA')"></select>
+          </div>
+          <div id="colMappercA" style="display:none;margin-top:10px;">
+            <div class="cmg" style="font-size:11px;">
+              <div class="cml">DOB</div><div class="cma">→</div><select class="csel" id="mapDOB_cA" onchange="applyMap('cA')"><option value="">— sel —</option></select>
+              <div class="cml">Birth Wt</div><div class="cma">→</div><select class="csel" id="mapBW_cA" onchange="applyMap('cA')"><option value="">— avg —</option></select>
+              <div class="cml">Curr Wt</div><div class="cma">→</div><select class="csel" id="mapWT_cA" onchange="applyMap('cA')"><option value="">— sel —</option></select>
+            </div>
+            <div id="istcA" class="ist"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Cohort B -->
+      <div>
+        <div class="cohort-col-hdr"><span class="cohort-label cl-b">Cohort B</span></div>
+        <div class="tab-bar">
+          <div class="tab active" id="ctab-manB" onclick="switchCTab('B','man')">✎ Manual</div>
+          <div class="tab" id="ctab-fileB" onclick="switchCTab('B','file')">⬆ File</div>
+        </div>
+        <div class="tab-pane active" id="cpane-manB" style="padding-top:10px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <label style="font-size:11px;color:var(--muted);">n:</label>
+            <input type="number" id="nHeifers_cB" min="1" max="300" value="5" style="width:56px;padding:4px 6px;font-size:12px;border-radius:3px;background:var(--input-bg);border:1px solid var(--border);color:var(--text);font-family:'IBM Plex Mono',monospace;">
+            <button class="btn" style="padding:4px 10px;font-size:11px;" onclick="resizeTable('cB')">Set</button>
+          </div>
+          <div style="overflow-x:auto;max-height:220px;overflow-y:auto;"><table class="ht"><thead><tr><th>#</th><th>DOB</th><th>Birth Wt</th><th>Curr Wt</th><th></th></tr></thead><tbody id="bodycB"></tbody></table></div>
+        </div>
+        <div class="tab-pane" id="cpane-fileB" style="padding-top:10px;">
+          <div id="dropZonecB" class="drop-zone" style="padding:18px 14px;" ondragover="dzOver(event,'cB')" ondragleave="dzLeave('cB')" ondrop="dzDrop(event,'cB')">
+            <input type="file" id="fileInputcB" accept=".xlsx,.xls,.csv" onchange="handleFile(event,'cB')">
+            <div style="font-size:22px;margin-bottom:5px;">📂</div>
+            <div style="font-size:12px;font-weight:600;color:var(--text);">Drop / click to browse</div>
+          </div>
+          <div id="fbcB"></div>
+          <div id="sheetRowcB" style="display:none;margin-top:8px;align-items:center;gap:6px;">
+            <label style="font-size:12px;color:var(--muted);">Sheet:</label>
+            <select id="sheetSelcB" class="csel" style="width:auto;" onchange="loadSheet('cB')"></select>
+          </div>
+          <div id="colMappercB" style="display:none;margin-top:10px;">
+            <div class="cmg" style="font-size:11px;">
+              <div class="cml">DOB</div><div class="cma">→</div><select class="csel" id="mapDOB_cB" onchange="applyMap('cB')"><option value="">— sel —</option></select>
+              <div class="cml">Birth Wt</div><div class="cma">→</div><select class="csel" id="mapBW_cB" onchange="applyMap('cB')"><option value="">— avg —</option></select>
+              <div class="cml">Curr Wt</div><div class="cma">→</div><select class="csel" id="mapWT_cB" onchange="applyMap('cB')"><option value="">— sel —</option></select>
+            </div>
+            <div id="istcB" class="ist"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+```
+
+  </div><!-- /data entry panel -->
+
+  <!-- RESULTS -->
+
+  <div id="resultsSection" style="display:none;">
+
+```
+<!-- Scatter Plot -->
+<div class="panel">
+  <div class="ph"><span>Weight vs. Age — Regression Plot</span>
+    <span style="font-size:10px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;">● Normal &nbsp; ◆ Outlier (±2 SE residual)</span>
+  </div>
+  <div class="pb" style="padding:10px;">
+    <div class="chart-wrap"><canvas id="scatterCanvas"></canvas></div>
+    <div class="chart-legend" id="chartLegend"></div>
+  </div>
+</div>
+
+<!-- Summary -->
+<div class="panel">
+  <div class="ph"><span>Regression &amp; Growth Summary</span>
+    <div class="export-row" style="gap:8px;">
+      <button class="btn" style="padding:4px 12px;font-size:11px;" onclick="exportExcel()">⬇ Export Excel</button>
+    </div>
+  </div>
+  <div class="pb">
+    <div class="rg" id="summaryCards"></div>
+    <div id="regEq" class="reg-line"></div>
+  </div>
+</div>
+
+<!-- Cohort Comparison (single mode: hidden) -->
+<div class="panel" id="cohortCompPanel" style="display:none;">
+  <div class="ph">Cohort Comparison</div>
+  <div class="pb" style="overflow-x:auto;">
+    <table class="compare-table" id="compareTable"></table>
+  </div>
+</div>
+
+<!-- Per-heifer -->
+<div class="panel">
+  <div class="ph">Per-Heifer Estimates
+    <span style="font-size:10px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;">🔴 = outlier (|residual| &gt; 2·SE<sub>resid</sub>)</span>
+  </div>
+  <div class="pb" style="overflow-x:auto;">
+    <table class="rt">
+      <thead><tr><th>#</th><th>Cohort</th><th>Age (d)</th><th>Daily Gain</th><th>Residual</th><th>Outlier</th><th>Pub (d)</th><th>Pub (mo)</th><th>1st Calv (mo)</th><th>Status</th></tr></thead>
+      <tbody id="perHBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Group Summary -->
+<div class="panel">
+  <div class="ph">Group Averages — Calving Timeline</div>
+  <div class="pb">
+    <div class="rg" id="groupCards"></div>
+    <div class="note" id="reproNote"></div>
+  </div>
+</div>
+```
+
+  </div><!-- /results -->
+</div><!-- /content -->
+</div><!-- /main -->
+
+<script>
+// ═══════════════════ STATE ═══════════════════════════════════════════════════
+let appMode = 'single';   // 'single' | 'cohort'
+let activeTab = 'manual'; // single-group tab
+
+// Per-group file state (keyed by group id: 'A', 'cA', 'cB')
+const fileState = {};
+function fst(gid) {
+  if (!fileState[gid]) fileState[gid] = { wb:null, rawRows:[], imported:[] };
+  return fileState[gid];
+}
+
+// Last computed results (for export)
+let lastResult = null;
+
+// ═══════════════════ UTILS ═══════════════════════════════════════════════════
+const ss  = (id,vid,u) => document.getElementById(vid).textContent = document.getElementById(id).value+u;
+const gv  = id => parseFloat(document.getElementById(id).value);
+const gs  = id => document.getElementById(id).value.trim();
+const el  = id => document.getElementById(id);
+const dBetween = (d1,d2) => Math.round((new Date(d2)-new Date(d1))/86400000);
+
+// ═══════════════════ MODE ════════════════════════════════════════════════════
+function setMode(m) {
+  appMode = m;
+  ['single','cohort'].forEach(x => el('mode-'+x).classList.toggle('active',x===m));
+  el('singleEntry').style.display  = m==='single' ? '' : 'none';
+  el('cohortEntry').style.display  = m==='cohort' ? '' : 'none';
+  updateBadge();
+}
+
+// ═══════════════════ TABS ════════════════════════════════════════════════════
+function switchTab(t) {
+  activeTab = t;
+  ['manual','file'].forEach(n=>{
+    el('tab-'+n).classList.toggle('active',n===t);
+    el('pane-'+n).classList.toggle('active',n===t);
+  });
+  updateBadge();
+}
+function switchCTab(cohort, t) {
+  const pre = 'c'+cohort;
+  ['man','file'].forEach(n=>{
+    el('ctab-'+n+cohort).classList.toggle('active',n===t);
+    el('cpane-'+n+cohort).classList.toggle('active',n===t);
+  });
+}
+function updateBadge() {
+  const b = el('srcBadge');
+  if (appMode==='cohort') { b.textContent='Cohort Compare mode'; b.style.color='var(--accent2)'; return; }
+  if (activeTab==='file' && fst('A').imported.length>0) {
+    b.textContent=`File · ${fst('A').imported.length} heifers`; b.style.color='var(--green)';
+  } else if (activeTab==='file') {
+    b.textContent='File · no data'; b.style.color='var(--muted)';
+  } else {
+    b.textContent='Manual · Single group'; b.style.color='var(--accent2)';
+  }
+}
+
+// ═══════════════════ MANUAL TABLE ════════════════════════════════════════════
+function buildRow(i, gid) {
+  const pre = gid==='A'?'':gid;
+  return `<tr id="mrow_${gid}_${i}">
+    <td style="color:var(--muted);font-family:'IBM Plex Mono',monospace;padding-left:8px;">${i+1}</td>
+    <td><input type="date" id="dob_${gid}_${i}"></td>
+    <td><input type="number" id="bw_${gid}_${i}" placeholder="—" min="40" max="200"></td>
+    <td><input type="number" id="wt_${gid}_${i}" placeholder="—" min="50" max="2500"></td>
+    <td><button class="del-btn" onclick="delRow('${gid}',${i})">×</button></td>
+  </tr>`;
+}
+function resizeTable(gid) {
+  const nid = gid==='A' ? 'nHeifers' : 'nHeifers_'+gid;
+  const n   = parseInt(el(nid).value)||5;
+  const tb  = el('body'+gid);
+  tb.innerHTML='';
+  for(let i=0;i<n;i++) tb.innerHTML += buildRow(i,gid);
+}
+function delRow(gid,i){ const r=el(`mrow_${gid}_${i}`); if(r) r.remove(); }
+
+function collectManual(gid, measDate, avgBW) {
+  const out=[];
+  el('body'+gid).querySelectorAll('tr').forEach(row=>{
+    const inps=row.querySelectorAll('input');
+    if(inps.length<3) return;
+    const dob=inps[0].value, bw=parseFloat(inps[1].value)||avgBW, wt=parseFloat(inps[2].value);
+    if(!dob||isNaN(wt)) return;
+    const age=dBetween(dob,measDate);
+    if(age<=0) return;
+    out.push({idx:out.length+1,dob,age,bw,wt});
+  });
+  return out;
+}
+
+// ═══════════════════ FILE IMPORT ═════════════════════════════════════════════
+function dzOver(e,gid){e.preventDefault();el('dropZone'+gid).classList.add('dragover');}
+function dzLeave(gid){el('dropZone'+gid).classList.remove('dragover');}
+function dzDrop(e,gid){e.preventDefault();dzLeave(gid);if(e.dataTransfer.files[0])processFile(e.dataTransfer.files[0],gid);}
+function handleFile(e,gid){if(e.target.files[0])processFile(e.target.files[0],gid);}
+
+function processFile(file,gid){
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const st=fst(gid);
+      st.wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array',cellDates:true});
+      el('fb'+gid).innerHTML=`<div class="fbadge">📄 ${file.name}<button class="cx" onclick="clearFile('${gid}')">×</button></div>`;
+      const sheets=st.wb.SheetNames;
+      const sr=el('sheetRow'+gid), ssel=el('sheetSel'+gid);
+      ssel.innerHTML=sheets.map(s=>`<option>${s}</option>`).join('');
+      sr.style.display=sheets.length>1?'flex':'none';
+      loadSheet(gid);
+    }catch(err){setIst(gid,'Cannot read file: '+err.message,'err');}
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function loadSheet(gid){
+  const st=fst(gid);
+  const name=el('sheetSel'+gid).value||st.wb.SheetNames[0];
+  st.rawRows=XLSX.utils.sheet_to_json(st.wb.Sheets[name],{defval:''});
+  if(!st.rawRows.length){setIst(gid,'Sheet is empty.','warn');return;}
+  const cols=Object.keys(st.rawRows[0]);
+  populateSelectors(gid,cols);
+  el('colMapper'+gid).style.display='block';
+  // preview
+  const prevEl=el('prevTbl'+gid);
+  if(prevEl){
+    prevEl.innerHTML='<thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead>'
+      +'<tbody>'+st.rawRows.slice(0,8).map(rw=>'<tr>'+cols.map(c=>`<td>${rw[c]??''}</td>`).join('')+'</tr>').join('')+'</tbody>';
+    el('previewSec'+gid) && (el('previewSec'+gid).style.display='block');
+  }
+  applyMap(gid);
+}
+
+function populateSelectors(gid,cols){
+  const pats={
+    ['mapDOB_'+gid]:[/dob/i,/birth.?date/i,/date.?birth/i,/born/i],
+    ['mapBW_'+gid]: [/birth.?wt/i,/birth.?weight/i,/bwt/i,/\bbw\b/i],
+    ['mapWT_'+gid]: [/curr.*wt/i,/curr.*weight/i,/\bweight\b/i,/\bwt\b/i,/body.?wt/i],
+  };
+  Object.entries(pats).forEach(([id,pp])=>{
+    const sel=el(id); if(!sel) return;
+    const prev=sel.value;
+    sel.innerHTML=id.includes('BW_')?'<option value="">— use herd avg —</option>':'<option value="">— select —</option>';
+    cols.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);});
+    if(cols.includes(prev)){sel.value=prev;return;}
+    for(const p of pp){const m=cols.find(c=>p.test(c));if(m){sel.value=m;break;}}
+  });
+}
+
+function applyMap(gid){
+  const st=fst(gid);
+  const measDate=gs('measDate'), avgBW=gv('avgBirthWt');
+  const dobCol=el('mapDOB_'+gid)?.value, bwCol=el('mapBW_'+gid)?.value, wtCol=el('mapWT_'+gid)?.value;
+  if(!dobCol||!wtCol){setIst(gid,'Select DOB and Current Weight columns.','warn');st.imported=[];updateBadge();return;}
+  st.imported=[];let skip=0;
+  st.rawRows.forEach(row=>{
+    const rdob=row[dobCol],rwt=row[wtCol],rbw=bwCol?row[bwCol]:'';
+    let dob='';
+    if(rdob instanceof Date&&!isNaN(rdob)) dob=rdob.toISOString().slice(0,10);
+    else if(typeof rdob==='number'){const d=XLSX.SSF.parse_date_code(rdob);if(d)dob=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;}
+    else if(rdob){const p=new Date(rdob);if(!isNaN(p))dob=p.toISOString().slice(0,10);}
+    const wt=parseFloat(rwt),bw=parseFloat(rbw)||avgBW;
+    if(!dob||isNaN(wt)||!measDate){skip++;return;}
+    const age=dBetween(dob,measDate);
+    if(age<=0){skip++;return;}
+    st.imported.push({idx:st.imported.length+1,dob,age,bw,wt});
+  });
+  if(!st.imported.length) setIst(gid,`No valid rows. (${skip} skipped)`,'err');
+  else setIst(gid,`✓ ${st.imported.length} loaded`+(skip?` · ${skip} skipped`:''),'ok');
+  updateBadge();
+}
+
+function clearFile(gid){
+  const st=fst(gid); st.wb=null;st.rawRows=[];st.imported=[];
+  el('fb'+gid).innerHTML='';
+  const sr=el('sheetRow'+gid); if(sr) sr.style.display='none';
+  const cm=el('colMapper'+gid); if(cm) cm.style.display='none';
+  const ps=el('previewSec'+gid); if(ps) ps.style.display='none';
+  const fi=el('fileInput'+gid); if(fi) fi.value='';
+  setIst(gid,'','ok'); updateBadge();
+}
+function setIst(gid,msg,type){ const e=el('ist'+gid); if(e){e.textContent=msg;e.className='ist st-'+type;} }
+
+function downloadTemplate(){
+  const ws=XLSX.utils.aoa_to_sheet([['Date of Birth','Birth Weight (lbs)','Current Weight (lbs)'],['MM/DD/YYYY',90,''],['MM/DD/YYYY',88,'']]);
+  ws['!cols']=[{wch:18},{wch:20},{wch:22}];
+  const wbO=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wbO,ws,'Heifer Data');
+  XLSX.writeFile(wbO,'heifer_data_template.xlsx');
+}
+
+// ═══════════════════ REGRESSION ══════════════════════════════════════════════
+function linReg(xs,ys){
+  const n=xs.length,mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n;
+  let ssxy=0,ssxx=0;
+  for(let i=0;i<n;i++){ssxy+=(xs[i]-mx)*(ys[i]-my);ssxx+=(xs[i]-mx)**2;}
+  const slope=ssxy/ssxx,intercept=my-slope*mx;
+  const yhat=xs.map(x=>slope*x+intercept);
+  const residuals=ys.map((y,i)=>y-yhat[i]);
+  const sse=residuals.reduce((s,r)=>s+r*r,0);
+  const mse=sse/(n-2),se_slope=Math.sqrt(mse/ssxx),se_resid=Math.sqrt(mse);
+  const r2=1-sse/ys.reduce((s,y)=>s+(y-my)**2,0);
+  return{slope,intercept,se_slope,r2,residuals,se_resid,yhat};
+}
+function eDTC(pr,skip){return skip*21+21/pr;}
+
+// ═══════════════════ CALCULATE ═══════════════════════════════════════════════
+function calculate(){
+  const errEl=el('sidebarErr'); errEl.textContent='';
+  const measDate=gs('measDate');
+  if(!measDate){errEl.textContent='Enter a measurement date.';return;}
+  const adultBW=gv('adultBW'),pubPct=gv('pubPct')/100,pr=gv('pr')/100,
+        skip=gv('skipped'),avgBW=gv('avgBirthWt'),gest=280;
+  const pubWt=adultBW*pubPct;
+
+  let groups=[];
+
+  if(appMode==='single'){
+    let h;
+    if(activeTab==='file'){
+      if(!fst('A').imported.length){errEl.textContent='No file data loaded.';return;}
+      h=fst('A').imported;
+    } else {
+      h=collectManual('A',measDate,avgBW);
+    }
+    if(h.length<2){errEl.textContent='Need ≥ 2 valid heifer records.';el('resultsSection').style.display='none';return;}
+    groups=[{label:'Group',color:'#5b9cf6',heifers:h}];
+  } else {
+    // cohort
+    const getGroup=(gid,label,color)=>{
+      const tabActive = el('ctab-man'+gid.replace('c','')).classList.contains('active');
+      let h;
+      if(tabActive){
+        h=collectManual(gid,measDate,avgBW);
+      } else {
+        h=fst(gid).imported;
+      }
+      return{label,color,heifers:h};
+    };
+    const gA=getGroup('cA','Cohort A','#5b9cf6');
+    const gB=getGroup('cB','Cohort B','#f97b6b');
+    if(gA.heifers.length<2||gB.heifers.length<2){
+      errEl.textContent='Each cohort needs ≥ 2 valid records.';
+      el('resultsSection').style.display='none'; return;
+    }
+    groups=[gA,gB];
+  }
+
+  // Run regression per group
+  const results=groups.map(g=>{
+    const ages=g.heifers.map(h=>h.age), wts=g.heifers.map(h=>h.wt);
+    const reg=linReg(ages,wts);
+    const perH=g.heifers.map((h,i)=>{
+      const gain=(h.wt-h.bw)/h.age;
+      const pd=gain>0?(pubWt-h.bw)/gain:null;
+      const resid=reg.residuals[i];
+      const outlier=Math.abs(resid)>2*reg.se_resid;
+      return{...h,gain,pd,resid,outlier};
+    });
+    const pubRegD=reg.slope>0?(pubWt-avgBW)/reg.slope:null;
+    const dtc=eDTC(pr,skip);
+    const calvD=pubRegD!=null?pubRegD+dtc+gest:null;
+    return{...g,...reg,perH,pubRegD,dtc,calvD,pubWt,avgBW};
+  });
+
+  lastResult={results,measDate,adultBW,pubPct,pr,skip,avgBW,gest,pubWt};
+
+  renderPlot(results);
+  renderSummary(results,pr,skip,gest);
+  renderPerHeifer(results,gest);
+  renderGroupCards(results,pr,skip,gest);
+  el('resultsSection').style.display='';
+
+  // Cohort comparison panel
+  if(appMode==='cohort'&&results.length===2){
+    el('cohortCompPanel').style.display='';
+    renderCohortComparison(results,pr,skip,gest);
+  } else {
+    el('cohortCompPanel').style.display='none';
+  }
+}
+
+// ═══════════════════ SCATTER PLOT ════════════════════════════════════════════
+function renderPlot(results){
+  const canvas=el('scatterCanvas');
+  const DPR=window.devicePixelRatio||1;
+  const W=canvas.parentElement.clientWidth, H=Math.max(340,Math.round(W*0.42));
+  canvas.width=W*DPR; canvas.height=H*DPR;
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d');
+  ctx.scale(DPR,DPR);
+
+  const PAD={l:62,r:24,t:20,b:52};
+  const cw=W-PAD.l-PAD.r, ch=H-PAD.t-PAD.b;
+
+  // Data range
+  let allAges=[], allWts=[];
+  results.forEach(r=>{ r.perH.forEach(h=>{allAges.push(h.age);allWts.push(h.wt);}); });
+  const minA=Math.min(...allAges), maxA=Math.max(...allAges);
+  const minW=Math.min(...allWts),  maxW=Math.max(...allWts);
+  const padA=(maxA-minA)*0.06||20, padW=(maxW-minW)*0.06||20;
+  const xMin=minA-padA, xMax=maxA+padA, yMin=minW-padW, yMax=maxW+padW;
+
+  const px=a=>PAD.l+(a-xMin)/(xMax-xMin)*cw;
+  const py=w=>PAD.t+(1-(w-yMin)/(yMax-yMin))*ch;
+
+  // Background
+  ctx.fillStyle='#0d1f38'; ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle='#1e3050'; ctx.lineWidth=1;
+  const nX=6,nY=5;
+  for(let i=0;i<=nX;i++){
+    const x=PAD.l+i/nX*cw;
+    ctx.beginPath();ctx.moveTo(x,PAD.t);ctx.lineTo(x,PAD.t+ch);ctx.stroke();
+    const v=xMin+i/nX*(xMax-xMin);
+    ctx.fillStyle='#7a8aaa';ctx.font='11px IBM Plex Mono';ctx.textAlign='center';
+    ctx.fillText(Math.round(v),x,PAD.t+ch+18);
+  }
+  for(let i=0;i<=nY;i++){
+    const y=PAD.t+i/nY*ch;
+    ctx.beginPath();ctx.moveTo(PAD.l,y);ctx.lineTo(PAD.l+cw,y);ctx.stroke();
+    const v=yMax-i/nY*(yMax-yMin);
+    ctx.fillStyle='#7a8aaa';ctx.font='11px IBM Plex Mono';ctx.textAlign='right';
+    ctx.fillText(Math.round(v),PAD.l-8,y+4);
+  }
+
+  // Axis labels
+  ctx.fillStyle='#7a8aaa';ctx.font='12px IBM Plex Sans';
+  ctx.textAlign='center'; ctx.fillText('Age (days)',PAD.l+cw/2,H-6);
+  ctx.save();ctx.translate(14,PAD.t+ch/2);ctx.rotate(-Math.PI/2);
+  ctx.fillText('Weight (lbs)',0,0);ctx.restore();
+
+  // Regression lines
+  results.forEach(r=>{
+    ctx.strokeStyle=r.color; ctx.lineWidth=2; ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(px(xMin),py(r.slope*xMin+r.intercept));
+    ctx.lineTo(px(xMax),py(r.slope*xMax+r.intercept));
+    ctx.stroke();
+
+    // 95% CI band (approximate ± 1.96·SE_resid)
+    const band=1.96*r.se_resid;
+    ctx.fillStyle=r.color+'22';
+    ctx.beginPath();
+    ctx.moveTo(px(xMin),py(r.slope*xMin+r.intercept+band));
+    ctx.lineTo(px(xMax),py(r.slope*xMax+r.intercept+band));
+    ctx.lineTo(px(xMax),py(r.slope*xMax+r.intercept-band));
+    ctx.lineTo(px(xMin),py(r.slope*xMin+r.intercept-band));
+    ctx.closePath(); ctx.fill();
+  });
+
+  // Points
+  results.forEach(r=>{
+    r.perH.forEach(h=>{
+      const x=px(h.age),y=py(h.wt);
+      if(h.outlier){
+        // Diamond
+        ctx.fillStyle='#e05555'; ctx.strokeStyle='#ff8888'; ctx.lineWidth=1.5; ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(x,y-7); ctx.lineTo(x+7,y); ctx.lineTo(x,y+7); ctx.lineTo(x-7,y); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle=r.color; ctx.strokeStyle=r.color+'aa'; ctx.lineWidth=1; ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      }
+    });
+  });
+
+  // Legend
+  const legItems=[];
+  results.forEach(r=>{
+    legItems.push({color:r.color,label:`${r.label}: y = ${r.slope.toFixed(3)}x + ${r.intercept.toFixed(1)}, R²=${r.r2.toFixed(3)}`});
+  });
+  legItems.push({color:'#e05555',shape:'diamond',label:'Outlier (|resid| > 2·SE)'});
+  el('chartLegend').innerHTML=legItems.map(li=>`
+    <div class="legend-item">
+      ${li.shape==='diamond'
+        ? `<svg width="14" height="14" style="flex-shrink:0;"><polygon points="7,1 13,7 7,13 1,7" fill="${li.color}"/></svg>`
+        : `<div class="legend-dot" style="background:${li.color};flex-shrink:0;"></div>`}
+      <span>${li.label}</span>
+    </div>`).join('');
+}
+
+// ═══════════════════ RENDER SUMMARY ══════════════════════════════════════════
+function renderSummary(results,pr,skip,gest){
+  if(results.length===1){
+    const r=results[0];
+    el('summaryCards').innerHTML=[
+      scard('Daily Gain (Regression)',r.slope.toFixed(3),'lbs / day'),
+      scard('SE of Slope',r.se_slope.toFixed(3),'lbs / day'),
+      scard('SE of Residuals',r.se_resid.toFixed(2),'lbs'),
+      scard('R²',r.r2.toFixed(3),'fit quality'),
+      scard('Puberty Target Wt',r.pubWt.toFixed(0),`lbs`),
+      scard('n Heifers',r.heifers.length,'valid records'),
+      scard('Outliers',r.perH.filter(h=>h.outlier).length,'heifers ±2 SE'),
+    ].join('');
+    el('regEq').innerHTML=`Equation: <span>Wt = ${r.slope.toFixed(4)} × Age(d) + ${r.intercept.toFixed(2)}</span>`
+      +` &nbsp;|&nbsp; 95% CI slope: <span>${(r.slope-1.96*r.se_slope).toFixed(4)} – ${(r.slope+1.96*r.se_slope).toFixed(4)} lbs/d</span>`;
+  } else {
+    const [a,b]=results;
+    el('summaryCards').innerHTML=[
+      scard('Daily Gain — A',a.slope.toFixed(3),'lbs/d',a.color),
+      scard('Daily Gain — B',b.slope.toFixed(3),'lbs/d',b.color),
+      scard('R² — A',a.r2.toFixed(3),'',a.color),
+      scard('R² — B',b.r2.toFixed(3),'',b.color),
+      scard('n — A',a.heifers.length,'heifers',a.color),
+      scard('n — B',b.heifers.length,'heifers',b.color),
+      scard('Outliers — A',a.perH.filter(h=>h.outlier).length,'heifers',a.color),
+      scard('Outliers — B',b.perH.filter(h=>h.outlier).length,'heifers',b.color),
+    ].join('');
+    el('regEq').innerHTML=
+      `A: <span>Wt = ${a.slope.toFixed(4)}·Age + ${a.intercept.toFixed(1)}</span>&emsp;`+
+      `B: <span>Wt = ${b.slope.toFixed(4)}·Age + ${b.intercept.toFixed(1)}</span>`;
+  }
+}
+
+function scard(lbl,val,unit,accentColor){
+  const col=accentColor?`style="color:${accentColor}"`:''
+  return`<div class="sc"><div class="sl">${lbl}</div><div class="sv2" ${col}>${val}</div><div class="su">${unit}</div></div>`;
+}
+
+// ═══════════════════ PER-HEIFER TABLE ════════════════════════════════════════
+function renderPerHeifer(results,gest){
+  let rows='';
+  const dtc = lastResult ? eDTC(lastResult.pr,lastResult.skip) : 0;
+  results.forEach(r=>{
+    r.perH.forEach(h=>{
+      const pd=h.pd, pm=pd!=null?(pd/30.44).toFixed(1):'—';
+      const cd=pd!=null?pd+dtc+gest:null, cm=cd!=null?(cd/30.44).toFixed(1):'—';
+      let st='—',cl='';
+      if(cd!=null){if(cd/30.44<22){st='Early';cl='tearly';}else if(cd/30.44>27){st='Late';cl='tlate';}else{st='On Target';cl='tok';}}
+      const outCl=h.outlier?'toutl':'';
+      const rowCl=h.outlier?'outlier-row':'';
+      const cohortBadge=results.length>1?`<span style="font-size:10px;padding:1px 7px;border-radius:8px;background:${r.color}22;color:${r.color};border:1px solid ${r.color}44;">${r.label}</span>`:'—';
+      rows+=`<tr class="${rowCl}">
+        <td>${h.idx}</td><td>${cohortBadge}</td><td>${h.age}</td>
+        <td>${h.gain.toFixed(3)}</td>
+        <td class="${outCl}">${h.resid.toFixed(1)}</td>
+        <td class="${outCl}">${h.outlier?'⚠ Yes':'—'}</td>
+        <td>${pd!=null?Math.round(pd):'—'}</td><td>${pm}</td><td>${cm}</td>
+        <td class="${cl}">${st}</td></tr>`;
+    });
+  });
+  el('perHBody').innerHTML=rows;
+}
+
+// ═══════════════════ GROUP CARDS ═════════════════════════════════════════════
+function renderGroupCards(results,pr,skip,gest){
+  const dtc=eDTC(pr,skip);
+  const dtcD=(skip*21+21/pr).toFixed(0);
+  let cards='';
+  results.forEach(r=>{
+    const vp=r.perH.filter(h=>h.pd!=null).map(h=>h.pd);
+    const apm=vp.length?(vp.reduce((a,b)=>a+b,0)/vp.length/30.44).toFixed(1):'—';
+    const acm=r.calvD!=null?(r.calvD/30.44).toFixed(1):'—';
+    const pfx=results.length>1?r.label+' — ':'';
+    cards+=scard(pfx+'Avg Puberty (indiv)',apm,'months',results.length>1?r.color:null);
+    cards+=scard(pfx+'Puberty (regression)',r.pubRegD!=null?(r.pubRegD/30.44).toFixed(1):'—','months',results.length>1?r.color:null);
+    cards+=scard(pfx+'Est. 1st Calving',acm,'months',results.length>1?r.color:null);
+  });
+  cards+=scard('Days Pub → Conception',dtcD,`days (${skip} skipped + E[wait])`);
+  el('groupCards').innerHTML=cards;
+  const r0=results[0];
+  const acm0=r0.calvD!=null?(r0.calvD/30.44).toFixed(1):'—';
+  el('reproNote').textContent=`Timeline: ${skip} skipped cycles (${skip*21}d) + E[conception] at ${(pr*100).toFixed(0)}% PR = ${(21/pr).toFixed(1)}d = ${dtcD}d → +280d gestation = ${acm0} mo at calving. Target: 22–24 mo.`;
+}
+
+// ═══════════════════ COHORT COMPARISON ═══════════════════════════════════════
+function renderCohortComparison(results,pr,skip,gest){
+  const [a,b]=results;
+  const dtc=eDTC(pr,skip);
+  const pubA=a.pubRegD, pubB=b.pubRegD;
+  const calvA=a.calvD, calvB=b.calvD;
+  const diffSlope=(b.slope-a.slope).toFixed(3);
+  const diffPub=pubA&&pubB?((pubB-pubA)/30.44).toFixed(1):null;
+  const diffCalv=calvA&&calvB?((calvB-calvA)/30.44).toFixed(1):null;
+  const dc=(v,invert=false)=>{
+    const n=parseFloat(v);
+    if(isNaN(n)||n===0) return '';
+    const better=invert?(n<0):(n>0);
+    return better?'diff-better':'diff-worse';
+  };
+  el('compareTable').innerHTML=`
+    <thead><tr>
+      <th>Metric</th>
+      <th style="color:${a.color};">Cohort A</th>
+      <th style="color:${b.color};">Cohort B</th>
+      <th>Δ (B − A)</th>
+    </tr></thead>
+    <tbody>
+      <tr><td>n heifers</td><td>${a.heifers.length}</td><td>${b.heifers.length}</td><td>—</td></tr>
+      <tr><td>Daily Gain (lbs/d)</td><td>${a.slope.toFixed(3)}</td><td>${b.slope.toFixed(3)}</td>
+          <td class="${dc(diffSlope)}">${diffSlope>0?'+':''}${diffSlope}</td></tr>
+      <tr><td>SE of Slope</td><td>${a.se_slope.toFixed(3)}</td><td>${b.se_slope.toFixed(3)}</td><td>—</td></tr>
+      <tr><td>R²</td><td>${a.r2.toFixed(3)}</td><td>${b.r2.toFixed(3)}</td><td>—</td></tr>
+      <tr><td>Outliers</td><td>${a.perH.filter(h=>h.outlier).length}</td><td>${b.perH.filter(h=>h.outlier).length}</td><td>—</td></tr>
+      <tr><td>Est. Puberty (mo, regression)</td>
+          <td>${pubA!=null?(pubA/30.44).toFixed(1):'—'}</td>
+          <td>${pubB!=null?(pubB/30.44).toFixed(1):'—'}</td>
+          <td class="${diffPub!=null?dc(diffPub,true):''}"}>${diffPub!=null?(parseFloat(diffPub)>0?'+':'')+diffPub+' mo':'—'}</td></tr>
+      <tr><td>Est. 1st Calving (mo)</td>
+          <td>${calvA!=null?(calvA/30.44).toFixed(1):'—'}</td>
+          <td>${calvB!=null?(calvB/30.44).toFixed(1):'—'}</td>
+          <td class="${diffCalv!=null?dc(diffCalv,true):''}"}>${diffCalv!=null?(parseFloat(diffCalv)>0?'+':'')+diffCalv+' mo':'—'}</td></tr>
+    </tbody>`;
+}
+
+// ═══════════════════ EXCEL EXPORT ════════════════════════════════════════════
+function exportExcel(){
+  if(!lastResult){alert('Run Calculate first.');return;}
+  const {results,measDate,pr,skip,gest,pubWt,avgBW}=lastResult;
+  const dtc=eDTC(pr,skip);
+  const wbOut=XLSX.utils.book_new();
+
+  results.forEach(r=>{
+    const rows=[
+      ['Heifer Daily Gain Calculator — UPenn CAHP','','','','','','','',''],
+      [`Group: ${r.label}`,'Measurement Date:',measDate,'','','','','',''],
+      [],
+      ['=== Regression Summary ==='],
+      ['Slope (lbs/d)',r.slope.toFixed(4)],
+      ['SE of Slope',r.se_slope.toFixed(4)],
+      ['SE of Residuals',r.se_resid.toFixed(2)],
+      ['R²',r.r2.toFixed(4)],
+      ['n',r.heifers.length],
+      ['Outliers',r.perH.filter(h=>h.outlier).length],
+      ['Puberty Target Wt (lbs)',pubWt.toFixed(0)],
+      ['Avg Birth Wt used (lbs)',avgBW],
+      [],
+      ['=== Per-Heifer Results ==='],
+      ['#','DOB','Age (d)','Birth Wt','Curr Wt','Daily Gain','Residual','Outlier','Pub (d)','Pub (mo)','1st Calving (mo)','Status'],
+      ...r.perH.map(h=>{
+        const pd=h.pd, pm=pd!=null?(pd/30.44).toFixed(1):'';
+        const cd=pd!=null?pd+dtc+gest:null, cm=cd!=null?(cd/30.44).toFixed(1):'';
+        let st='';
+        if(cd!=null){if(cd/30.44<22)st='Early';else if(cd/30.44>27)st='Late';else st='On Target';}
+        return[h.idx,h.dob,h.age,h.bw,h.wt,h.gain.toFixed(3),h.resid.toFixed(1),h.outlier?'YES':'',pd!=null?Math.round(pd):'',pm,cm,st];
+      }),
+    ];
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=[{wch:6},{wch:12},{wch:9},{wch:10},{wch:10},{wch:12},{wch:10},{wch:8},{wch:9},{wch:10},{wch:14},{wch:10}];
+    XLSX.utils.book_append_sheet(wbOut,ws,r.label.replace(/[\\/*?[\]]/g,'_').slice(0,31));
+  });
+
+  // If cohort mode, add comparison sheet
+  if(results.length===2){
+    const [a,b]=results;
+    const compRows=[
+      ['Cohort Comparison'],[''],
+      ['Metric','Cohort A','Cohort B','Δ (B−A)'],
+      ['n heifers',a.heifers.length,b.heifers.length,''],
+      ['Daily Gain (lbs/d)',a.slope.toFixed(4),b.slope.toFixed(4),(b.slope-a.slope).toFixed(4)],
+      ['SE of Slope',a.se_slope.toFixed(4),b.se_slope.toFixed(4),''],
+      ['R²',a.r2.toFixed(4),b.r2.toFixed(4),''],
+      ['Outliers',a.perH.filter(h=>h.outlier).length,b.perH.filter(h=>h.outlier).length,''],
+      ['Puberty - regression (mo)',
+        a.pubRegD!=null?(a.pubRegD/30.44).toFixed(1):'',
+        b.pubRegD!=null?(b.pubRegD/30.44).toFixed(1):'',
+        a.pubRegD&&b.pubRegD?((b.pubRegD-a.pubRegD)/30.44).toFixed(1):''],
+      ['1st Calving (mo)',
+        a.calvD!=null?(a.calvD/30.44).toFixed(1):'',
+        b.calvD!=null?(b.calvD/30.44).toFixed(1):'',
+        a.calvD&&b.calvD?((b.calvD-a.calvD)/30.44).toFixed(1):''],
+    ];
+    const ws2=XLSX.utils.aoa_to_sheet(compRows);
+    ws2['!cols']=[{wch:26},{wch:14},{wch:14},{wch:12}];
+    XLSX.utils.book_append_sheet(wbOut,ws2,'Cohort Comparison');
+  }
+
+  const dateStr=measDate.replace(/-/g,'');
+  XLSX.writeFile(wbOut,`heifer_gain_results_${dateStr}.xlsx`);
+}
+
+// ═══════════════════ INIT ════════════════════════════════════════════════════
+window.onload=()=>{
+  el('measDate').value=new Date().toISOString().slice(0,10);
+  resizeTable('A');
+  resizeTable('cA');
+  resizeTable('cB');
+};
+</script>
+
+</body>
+</html>
